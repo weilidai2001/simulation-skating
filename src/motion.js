@@ -1,7 +1,7 @@
 // Turns a move into a body at a moment in time. A move says where each skate goes and where the body weight is;
 // this works out the rest. The skater stays at the origin facing +x and the floor goes past underneath.
 // A skate on the floor always points the way it is rolling, because wheels do not slide sideways.
-import { V, SIDES, both, lerp, smooth, plant, solve } from './skeleton.js';
+import { V, SKATE, SIDES, both, lerp, smooth, rad, plant, solve } from './skeleton.js';
 
 const DEG = 180 / Math.PI, G = 9.81;
 // A looping curve through [time, value, slope?] keys. Without a slope it never overshoots its keys.
@@ -47,13 +47,16 @@ export const weightAt = j => PARTS(j).reduce((a, [p, w]) => a.addScaledVector(p,
 export function sample(m, tau) {
   const t = ((tau % m.T) + m.T) % m.T, b = m.body, g = (k, d = 0) => b[k] ? b[k](t) : d;
   const feet = SIDES.map((s, i) => { const f = m.feet[i]; return { x: f.x(t), z: f.z(t), lift: lift(m, i, t), yaw: heading(m, i, t), pitch: f.pitch ? f.pitch(t) : 0 }; });
-  const legs = feet.map((f, i) => { const l = plant(f.x, f.z, f.yaw, f.pitch, 0, f.lift); if (b.kneel) l.pole.y -= .6 * b.kneel(t); return l; });
-  const hands = m.arms(t), pel = V(g('px'), g('h', .87), g('cz'));
+  const kneel = g('kneel'), stand = (f, edge = 0) => { const l = plant(f.x, f.z, f.yaw, f.pitch, edge, f.lift); l.pole.y -= .6 * kneel; return l; }, legs = feet.map(f => stand(f));
+  const hands = m.arms(t), pel = V(g('px'), g('h', .87) + (SKATE.h - .158) * (1 - kneel), g('cz')); // the curves were drawn for quad skates, which are lower
   const p = { pel, yaw: g('yaw'), pitch: g('pitch', 15), roll: g('roll'), bend: g('bend', 14), twist: g('twist'), side: g('side'), nod: g('nod', -20), turn: g('turn'), legs,
     arms: both(s => { const a = hands[s < 0 ? 0 : 1]; return { sp: 'c', w: [a[0], a[1], s * a[2]], kind: m.fists ? 'fist' : 'flat', n: m.fists ? [0, 0, -s] : [0, -1, -s * .35], pole: [-1, -.3, s * .7] }; }) };
   // Move the hips until the body weight is where the move wants it: a little back while slowing down.
   let j = solve(p); const dv = (m.v(t + .02) - m.v(t - .02)) / .04, wantX = g('cx', .02) + .09 * dv, wantZ = g('cz');
-  for (let n = 0; n < 5; n++) { const c = weightAt(j); if (!b.px) pel.x += wantX - c.x; pel.z += wantZ - c.z; j = solve(p); }
+  for (let n = 0; n < 5; n++) { const c = weightAt(j); if (!b.px) pel.x += wantX - c.x; pel.z += wantZ - c.z;
+    // An inline boot holds the ankle stiff, so the skate leans onto its edge as far as the shin does.
+    if (SKATE.edges) feet.forEach((f, i) => { const v = j.kn[i].clone().sub(j.an[i]), y = rad(f.yaw); f.edge = Math.max(-28, Math.min(28, Math.atan2(v.z * Math.cos(y) - v.x * Math.sin(y), Math.max(.1, v.y)) * DEG)) * (1 - smooth((f.pitch - 15) / 30)); legs[i] = stand(f, f.edge); });
+    j = solve(p); }
   if (b.onKnee && b.onKnee(t) > 0) { const k = b.onKnee(t); // both hands on the front knee
     p.arms = p.arms.map((a, i) => ({ ...a, sp: 'w', w: j.wr[i].clone().lerp(j.kn[0].clone().add(V(-.03, .1, SIDES[i] * .035)), k), n: [0, -1, 0], kind: m.fists && k < .5 ? 'fist' : 'flat', d: k > .5 ? [.8, -.5, -SIDES[i] * .2] : undefined })); j = solve(p); }
   // How the skates share the load. In a curve or a stop the push from the floor is not right under the body weight.

@@ -65,12 +65,21 @@ export function solve(p) {
 }
 
 // Skates. The skate's own origin is the ankle; these are the parts that can touch the floor.
-export const SKATE = { h: .158, mid: .03, front: .1, back: -.04, stop: [.172, -.128] };
-const TOUCH = [[SKATE.front, -SKATE.h], [SKATE.back, -SKATE.h], SKATE.stop];
+// h is how high the ankle is, front and back are the outer axles, r the wheel size. The brake is on the right skate only.
+const KIND = {
+  inline: { h: .175, mid: .03, front: .142, back: -.082, r: .038, track: .016, map: .075, wheels: [-.082, -.0073, .0673, .142], brake: [-.172, -.153], edges: true },
+  quad: { h: .158, mid: .03, front: .1, back: -.04, r: .031, track: .02, map: .1, wheels: [-.04, .1], stop: [.172, -.128], edges: false } };
+export const SKATE = {};
+export const wear = kind => { for (const k in SKATE) delete SKATE[k]; Object.assign(SKATE, KIND[kind], { kind }); };
+wear('inline');
+// Inline wheels are rounded, so they roll over their tread when the skate leans; quad wheels stay flat.
+const TREAD = .012;
+export const lowest = q => { const at = (a, b) => V(a, b, 0).applyQuaternion(q).y; if (!SKATE.edges) return Math.min(at(SKATE.front, -SKATE.h), at(SKATE.back, -SKATE.h), at(...SKATE.stop));
+  const reach = (SKATE.r - TREAD) * Math.sqrt(1 - V(0, 0, 1).applyQuaternion(q).y ** 2) + TREAD; return Math.min(at(SKATE.front, SKATE.r - SKATE.h) - reach, at(SKATE.back, SKATE.r - SKATE.h) - reach, at(...SKATE.brake)); };
 // Where the ankle is, and how the skate is turned, for a skate whose middle is over (x, z). pitch is toe down.
 export function plant(x, z, yaw = 0, pitch = 0, edge = 0, lift = 0) {
   const q = turn(Y, -yaw).multiply(turn(X, edge)).multiply(turn(Z, -pitch));
-  const low = Math.min(...TOUCH.map(([a, b]) => V(a, b, 0).applyQuaternion(q).y));
+  const low = lowest(q);
   const a = V(-SKATE.mid, SKATE.h, 0).applyQuaternion(q); a.x += x; a.z += z; a.y = lift - low;
   return { a, q, sp: 'w', pole: V(1, 0, 0).applyQuaternion(turn(Y, -yaw)) };
 }

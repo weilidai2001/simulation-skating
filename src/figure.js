@@ -1,4 +1,4 @@
-// Draws the body solved by skeleton.js: a soft skin over the spine, tapered limbs, hands, roller skates and pads.
+// Draws the body solved by skeleton.js: a soft skin over the spine, tapered limbs, hands, inline or quad skates and pads.
 // The left skate is always orange and the right one blue, to match the tracks on the floor and the foot map.
 import * as THREE from 'three';
 import { V, SIDES, SKATE } from './skeleton.js';
@@ -45,8 +45,8 @@ const fist = s => { const g = new THREE.Group();
   for (const z of [-.031, -.0105, .0105, .031]) { const k = limb([.012, .0125, .012, .011], M.skin, g); span(k, V(.088, .002, z), V(.082, -.034, z)); ball(M.skin, [.087, .003, z], .0132, g); ball(M.skin, [.079, -.036, z], .012, g); span(limb([.011, .0115, .011], M.skin, g), V(.079, -.036, z), V(.05, -.036, z)); }
   span(limb([.013, .0135, .011], M.skin, g), V(.03, -.02, -s * .035), V(.066, -.044, -s * .02)); return g; };
 
-// A quad skate with the ankle at the origin and the toe along +x.
-function skate(boot, parent) {
+// Skates have the ankle at the origin and the toe along +x.
+function quadSkate(boot, parent) {
   const g = new THREE.Group(), cyl = (r, h, m, x, y, z, along = 'z') => { const o = mesh(new THREE.CylinderGeometry(r, r, h, 20), m, g); o.position.set(x, y, z); if (along === 'z') o.rotation.x = Math.PI / 2; if (along === 'x') o.rotation.z = Math.PI / 2; return o; };
   parent.add(g); const paint = [ball(boot, [-.012, -.03, 0], [.052, .048, .041], g), ball(boot, [.05, -.043, 0], [.092, .038, .043], g), ball(boot, [0, 0, 0], [.047, .05, .043], g), ball(boot, [.105, -.05, 0], [.045, .028, .04], g)];
   const plate = mesh(new THREE.BoxGeometry(.2, .012, .066), M.pad, g); plate.position.set(.038, -.082, 0); ball(M.pad, [-.045, -.08, 0], [.026, .014, .036], g); ball(M.pad, [.125, -.08, 0], [.03, .012, .038], g);
@@ -55,6 +55,22 @@ function skate(boot, parent) {
   const stem = cyl(.008, .05, M.metal, .148, -.1, 0, ''); stem.rotation.z = .6; const stop = cyl(.021, .026, M.pad, .163, -.118, 0, ''); stop.rotation.z = .6;
   for (const x of [.03, .055, .08]) { const l = cyl(.0045, .05, M.white, x, -.004 - (x - .03) * .42, 0); l.scale.y = 1 - (x - .03) * 2; }
   return { g, paint };
+}
+
+function inlineSkate(boot, parent) {
+  const g = new THREE.Group(), H = .175, R = .038; parent.add(g);
+  const box = (m, w, h, d, x, y, z = 0, tilt = 0, to = g) => { const o = mesh(new THREE.BoxGeometry(w, h, d), m, to); o.position.set(x, y, z); o.rotation.z = tilt; return o; };
+  const paint = [ball(boot, [-.012, -.035, 0], [.056, .052, .044], g), ball(boot, [.05, -.048, 0], [.096, .04, .046], g), ball(boot, [0, 0, 0], [.051, .055, .047], g), ball(boot, [.108, -.053, 0], [.047, .031, .043], g)];
+  ball(M.pad, [.045, -.078, 0], [.112, .014, .043], g);                                   // sole
+  for (const z of SIDES) box(M.metal, .215, .03, .004, .03, -.112, z * .0155);              // the two sides of the frame
+  box(M.metal, .05, .014, .05, -.03, -.092); box(M.metal, .05, .014, .05, .092, -.092);
+  const tread = [...Array(13)].map((_, i) => { const a = -Math.PI / 2 + i / 12 * Math.PI; return new THREE.Vector2(R - .012 + .012 * Math.cos(a), .012 * Math.sin(a)); });
+  const tyre = new THREE.LatheGeometry([new THREE.Vector2(.001, -.011), ...tread, new THREE.Vector2(.001, .011)], 32);
+  for (const x of [-.082, -.0073, .0673, .142]) { mesh(tyre, M.wheel, g).rotation.x = Math.PI / 2; g.children.at(-1).position.set(x, R - H, 0);
+    const hub = mesh(new THREE.CylinderGeometry(.013, .013, .036, 18), M.pad, g); hub.rotation.x = Math.PI / 2; hub.position.set(x, R - H, 0); }
+  for (const [x, y, a] of [[.058, -.018, -.42], [.03, .012, -.5]]) box(M.white, .016, .012, .092, x, y, 0, a); // straps
+  const brake = new THREE.Group(); g.add(brake); box(M.metal, .085, .014, .03, -.137, -.112, 0, .12, brake); box(M.pad, .044, .036, .034, -.165, -.134, 0, -.25, brake);
+  return { g, paint, brake };
 }
 
 export function makeFigure(root) {
@@ -77,7 +93,7 @@ export function makeFigure(root) {
     fore: limb([.027, .031, .041, .045, .04], M.skin, g), elbow: ball(M.skin, [0, 0, 0], .0405, g), flat: flatHand(s), fist: fist(s),
     guard: limb([.036, .04, .043, .044], M.pad, g), pad: ball(M.pad, [0, 0, 0], 1, g), cup: ball(M.cap, [0, 0, 0], 1, g) }));
   arms.forEach(a => g.add(a.flat, a.fist));
-  const legs = SIDES.map(s => ({ skate: skate(s < 0 ? M.L : M.R, g), thigh: limb([.05, .056, .073, .085, .088], M.skin, g), shin: limb([.034, .038, .056, .06, .051], M.skin, g), knee: ball(M.skin, [0, 0, 0], .053, g),
+  const legs = SIDES.map(s => ({ inline: inlineSkate(s < 0 ? M.L : M.R, g), quad: quadSkate(s < 0 ? M.L : M.R, g), thigh: limb([.05, .056, .073, .085, .088], M.skin, g), shin: limb([.034, .038, .056, .06, .051], M.skin, g), knee: ball(M.skin, [0, 0, 0], .053, g),
     cuff: limb([.044, .048, .052, .054], s < 0 ? M.L : M.R, g), sock: limb([.05, .054, .058, .057], M.sock, g), leg: limb([.088, .091, .096, .097], M.shorts, g), hip: ball(M.shorts, [0, 0, 0], .096, g), pad: ball(M.pad, [0, 0, 0], 1, g), cup: ball(M.cap, [0, 0, 0], 1, g) }));
   // A pad on a bent joint: it sits on the outside of the bend and lies along the limb.
   const wear = (l, a, m, b, fallback, r) => { const out = m.clone().sub(a.clone().lerp(b, .5)), up = a.clone().sub(b).normalize(); if (out.length() < .03) out.copy(fallback); out.addScaledVector(up, -out.dot(up)).normalize();
@@ -97,11 +113,11 @@ export function makeFigure(root) {
     legs.forEach((l, i) => {
       const H = j.hip[i], K = j.kn[i], A = j.an[i];
       span(l.thigh, K, H); span(l.shin, A, K); l.knee.position.copy(K); l.hip.position.copy(H); span(l.leg, K.clone().lerp(H, .42), H);
-      span(l.cuff, A, A.clone().lerp(K, .3)); span(l.sock, A.clone().lerp(K, .27), A.clone().lerp(K, .46)); wear(l, H, K, A, V(1).applyQuaternion(j.foot[i].q), .06);
-      l.skate.g.position.copy(A); l.skate.g.quaternion.copy(j.foot[i].q);
+      const top = SKATE.edges ? .4 : .3; span(l.cuff, A, A.clone().lerp(K, top)); span(l.sock, A.clone().lerp(K, top - .03), A.clone().lerp(K, top + .14)); wear(l, H, K, A, V(1).applyQuaternion(j.foot[i].q), .06);
+      for (const k of [l.inline, l.quad]) { k.g.position.copy(A); k.g.quaternion.copy(j.foot[i].q); }
     });
   },
-  // Seen in a mirror the left leg becomes the right one, so the colours swap to stay true.
-  mirror(on) { legs.forEach((l, i) => { const m = (i === 0) !== on ? M.L : M.R; for (const o of [...l.skate.paint, l.cuff]) o.material = m; }); }
+  // Seen in a mirror the left leg becomes the right one, so the colours, and the heel brake, swap to stay true.
+  mirror(on) { legs.forEach((l, i) => { const left = (i === 0) !== on; for (const o of [...l.inline.paint, ...l.quad.paint, l.cuff]) o.material = left ? M.L : M.R; l.inline.brake.visible = !left; l.inline.g.visible = SKATE.edges; l.quad.g.visible = !SKATE.edges; }); }
 };
 }

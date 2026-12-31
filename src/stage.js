@@ -65,7 +65,7 @@ export function makeStage(el, canvas) {
   new ResizeObserver(size).observe(el);
 
   function tracks(tau) {
-    ribbons.forEach((o, i) => { const f = mv.feet[mirror ? 1 - i : i], k = mirror ? 1 - i : i, a = o.geometry.attributes.position, w = .02; let n = 0, prev = null;
+    ribbons.forEach((o, i) => { const f = mv.feet[mirror ? 1 - i : i], k = mirror ? 1 - i : i, a = o.geometry.attributes.position, w = SKATE.track; let n = 0, prev = null;
       for (let s = 0; s <= SEG; s++) { const u = tau - s / SEG * TRAIL, up = lift(mv, k, u) > .004; let p = null;
         if (!up) { const [x, z] = seen(mv, f.x(u), f.z(u), u, tau); p = [x, z]; }
         if (s && n < SEG) { let q = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; if (p && prev) { const dx = p[0] - prev[0], dz = p[1] - prev[1], l = Math.hypot(dx, dz); if (l > 1e-5) { const thin = 1 - .75 * s / SEG, nx = -dz / l * w * thin, nz = dx / l * w * thin; q = [prev[0] + nx, 0, prev[1] + nz, prev[0] - nx, 0, prev[1] - nz, p[0] + nx, 0, p[1] + nz, p[0] - nx, 0, p[1] - nz]; } } a.array.set(q, n * 12); n++; }

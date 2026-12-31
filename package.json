@@ -1,0 +1,17 @@
+{
+  "name": "roller-skating-coach",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/moves.mjs",
+    "build": "node build.mjs",
+    "start": "node build.mjs && python3 -m http.server 8438 --bind 127.0.0.1"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.0.0",
+    "@fontsource/barlow-semi-condensed": "^5.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
